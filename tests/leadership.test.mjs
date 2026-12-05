@@ -123,9 +123,14 @@ test('published records travel through actual query, loader and About with photo
   assert.deepEqual(data.map(x => x.name), ['Andrew Super', 'Trinity Oglesby', 'Abby Herschman']);
   const html = await renderPage(getLeadership);
   const section = html.slice(html.indexOf('id="leadership"'), html.indexOf('id="transparency-fixture"'));
-  const nonprofit = section.slice(0, section.indexOf('id="student-leadership-title"'));
+  const studentHeading = section.match(/<h3\b[^>]*>\s*Student Organization Leadership\s*<\/h3>/);
+  assert(studentHeading, 'Student leadership heading must exist before splitting groups');
+  const nonprofit = section.slice(0, studentHeading.index);
+  const student = section.slice(studentHeading.index);
+  assert(nonprofit.includes('Andrew Super')); assert(nonprofit.includes('Abby Herschman'));
   assert(nonprofit.indexOf('Andrew Super') < nonprofit.indexOf('Abby Herschman'));
-  assert(!nonprofit.includes('Trinity Oglesby')); assert(section.includes('Trinity Oglesby'));
+  assert(!nonprofit.includes('Trinity Oglesby')); assert(student.includes('Trinity Oglesby'));
+  assert(!student.includes('Andrew Super')); assert(!student.includes('Abby Herschman'));
   assert(section.includes('Portrait of Andrew Super')); assert(section.includes(encodeURIComponent(assetUrl)));
   assert(section.includes('Photo Pending')); assert(!section.includes('Ashley Turner')); assert(!section.includes('Matthew Yvon'));
   if (process.env.KAN11_REVIEW_HTML) writeFileSync(process.env.KAN11_REVIEW_HTML, html);
