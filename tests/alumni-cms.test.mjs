@@ -238,7 +238,15 @@ test('existing roster components render sorted CMS entries, optional LinkedIn li
   assert(html.indexOf('Alpha Fixture') < html.indexOf('Zulu Fixture'));
   assert.equal((html.match(/class="sr-only"/g) ?? []).length, 1);
   assert.match(html, /href="https:\/\/www.linkedin.com\/in\/fixture" target="_blank" rel="noopener noreferrer"/);
-  assert.equal((html.match(/>LinkedIn<\/a>/g) ?? []).length, 1);
+  const cards = [...html.matchAll(/<li\b[^>]*>(.*?)<\/li>/gs)].map(match => match[1]);
+  assert.equal(cards.length, 2);
+  const [alpha, zulu] = cards;
+  assert(alpha.includes('Alpha Fixture')); assert(zulu.includes('Zulu Fixture'));
+  assert(!alpha.includes('Former executive or senior organizational leader'));
+  assert(zulu.includes('Former executive or senior organizational leader'));
+  assert(!alpha.includes('href="https://www.linkedin.com/'));
+  assert.equal((html.match(/>LinkedIn (?:→|&rarr;|&#x2192;)<\/a>/g) ?? []).length, 1);
+  assert(zulu.includes('aria-label="Zulu Fixture on LinkedIn (opens in a new tab)"'));
   const timeline = renderToStaticMarkup(createElement(compiled.exports.FormerPresidents, { records: directory.presidents }));
   assert(timeline.indexOf('2016–2017') < timeline.indexOf('2020–2021'));
 });
