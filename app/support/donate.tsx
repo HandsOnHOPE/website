@@ -260,7 +260,7 @@ export default function Donate({
               href="#direct-giving"
               className="inline-flex items-center justify-center rounded-xl border border-[#1a273d]/20 bg-white/80 px-6 py-3 text-base font-semibold text-[#1a273d] shadow-sm transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a273d]"
             >
-              Direct Giving
+              {enabled ? "Direct Giving" : "Support Inquiry"}
             </a>
           </div>
         </div>
