@@ -1,0 +1,93 @@
+name: Sanity scoped dependency experiment
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/sanity-dependency-experiment.yml'
+      - 'package.json'
+      - 'package-lock.json'
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    name: Test scoped HTML parser update without committing dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      NEXT_PUBLIC_SANITY_PROJECT_ID: buildtest
+      NEXT_PUBLIC_SANITY_DATASET: production
+      NEXT_PUBLIC_DONATIONS_ENABLED: 'false'
+      DONATIONS_ENABLED: 'false'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22.23.1'
+      - name: Resolve one scoped candidate in the disposable checkout
+        shell: bash
+        run: |
+          node --version
+          npm --version
+          npm view node-html-parser@9.0.20 version dependencies engines --json
+          cp package-lock.json "$RUNNER_TEMP/original-lock.json"
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+          pkg.overrides ??= {};
+          if (pkg.overrides['@sanity/cli-build@0.2.2']) throw new Error('Existing override needs review');
+          pkg.overrides['@sanity/cli-build@0.2.2'] = { 'node-html-parser': '9.0.20' };
+          writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
+          NODE
+          npm install --package-lock-only --ignore-scripts --no-audit
+          node --input-type=module - "$RUNNER_TEMP/original-lock.json" <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const before = JSON.parse(readFileSync(process.argv[2], 'utf8')).packages;
+          const after = JSON.parse(readFileSync('package-lock.json', 'utf8')).packages;
+          const changed = [...new Set([...Object.keys(before), ...Object.keys(after)])]
+            .filter(k => k && JSON.stringify(before[k]) !== JSON.stringify(after[k]));
+          console.log('Changed lockfile package entries:', changed.length);
+          for (const k of changed) console.log(k, before[k]?.version ?? 'absent', '=>', after[k]?.version ?? 'absent');
+          if (changed.length > 30) throw new Error('Unexpectedly broad lockfile changes; review before installation');
+          NODE
+      - name: Install candidate from experimental lockfile
+        run: |
+          npm ci --no-audit
+          npm ls sanity @sanity/cli @sanity/cli-build node-html-parser css-select css-what
+      - name: Audit candidate
+        shell: bash
+        run: |
+          result=0
+          for scope in full production; do
+            args=()
+            if [[ "$scope" == production ]]; then args+=(--omit=dev); fi
+            status=0
+            npm audit "${args[@]}" --json > "$RUNNER_TEMP/candidate-$scope.json" || status=$?
+            node --input-type=module - "$RUNNER_TEMP/candidate-$scope.json" "$scope" "$status" <<'NODE' || result=1
+          import { readFileSync } from 'node:fs';
+          const [, , file, scope, status] = process.argv;
+          const report = JSON.parse(readFileSync(file, 'utf8'));
+          const counts = report.metadata?.vulnerabilities;
+          if (!counts || report.error) throw new Error('Incomplete audit');
+          console.log(JSON.stringify({ scope, npmExitCode: Number(status), counts, packages: Object.keys(report.vulnerabilities ?? {}) }));
+          if (counts.total !== 0 || Number(status) !== 0) process.exitCode = 1;
+          NODE
+          done
+          exit "$result"
+      - name: Run existing tests and checks
+        run: |
+          node --test tests/*.test.mjs
+          npx --no-install next typegen
+          npx --no-install tsc --noEmit
+          npm run lint
+          npm run build
+      - name: Extract Studio schema locally
+        run: npx --no-install sanity schema extract --path "$RUNNER_TEMP/hope-experimental-schema.json"

@@ -1,0 +1,9 @@
+# Sanity dependency investigation — 2026-12-14
+
+The locked tree on d660add contains Sanity 5.31.2 → @sanity/cli 6.7.2 → @sanity/cli-build 0.2.2 → node-html-parser 7.1.0 → css-select 5.2.2 → css-what 6.2.2. Both npm audits report six moderate package findings, zero high/critical; the underlying css-what advisories are GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942 and GHSA-9j36-46c5-8qff. The patched css-what release is 8.1.0. The advisories involve applications handling untrusted CSS selectors; this does not establish public route exploitability in HOPE.
+
+The audit's suggested direct fix is a major Sanity 7 upgrade. Do not apply npm audit fix --force or override css-what across major versions blindly. The diagnostic workflow tests a narrower candidate, node-html-parser 9.0.20, scoped to the CLI build package. This is still a cross-major update of a transitive package and is experimental, not a supported compatibility claim. It reads registry metadata, resolves a temporary lockfile, rejects broad changes, runs audits, existing checks and schema extraction, without committing dependency changes. If it fails, inspect logs and consider a supported Sanity upgrade with its migration guide. If it passes, independently review the lockfile diff, API compatibility, CLI usage, authenticated Studio and deployed runtime before proposing a permanent patch. The standalone package experiment separately checks which package manifests are traced into the runtime; that is not proof of reachability or absence from bundled code.
+
+No live data, tokens or deployments are used. Do not treat an audit count alone as a security certification.
+
+Advisories: https://github.com/advisories/GHSA-4x64-245j-54h4 ; https://github.com/advisories/GHSA-2xp8-p559-r942 ; https://github.com/advisories/GHSA-9j36-46c5-8qff
