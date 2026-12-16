@@ -4,6 +4,8 @@ const projectId = process.env.NEXT_PUBLIC_SANITY_PROJECT_ID;
 const dataset = process.env.NEXT_PUBLIC_SANITY_DATASET;
 
 const nextConfig: NextConfig = {
+  // Opt in for the portable Azure build. Keep the default hosting behavior unchanged.
+  ...(process.env.HOPE_STANDALONE_BUILD === "true" ? { output: "standalone" as const } : {}),
   images: {
     remotePatterns: [
       {

@@ -141,11 +141,12 @@ export function alumniDirectoryFromMembers(members: readonly AlumniMember[]) {
   return { presidents: sortPresidents(presidents), contributors: sortContributors(contributors) };
 }
 
-export async function resolveAlumniDirectory(load: () => Promise<unknown>) {
+export async function resolveAlumniDirectory(load: () => Promise<unknown>, requireCms = false) {
   try {
     const records = normalizeAlumniMembers(await load());
     return records.length ? alumniDirectoryFromMembers(records) : fallbackAlumniDirectory;
-  } catch {
+  } catch (error) {
+    if (requireCms) throw error;
     return fallbackAlumniDirectory;
   }
 }

@@ -48,6 +48,7 @@ export const siteSettingsQuery = `*[_type == "siteSettings" && _id in ["siteSett
  * Fetches the singleton siteSettings document from Sanity CMS with a 30-second ISR cache.
  */
 export async function getSiteSettings(): Promise<SiteSettings> {
+  if (process.env.HOPE_CMS_MODE === 'synthetic') return { ...DEFAULT_SITE_SETTINGS };
   try {
     const data = await client.fetch<Partial<SiteSettings> | null>(
       siteSettingsQuery,
@@ -60,6 +61,9 @@ export async function getSiteSettings(): Promise<SiteSettings> {
       }
     );
 
+    if (process.env.HOPE_CMS_MODE === 'release' && (!data || typeof data.donationsEnabled !== "boolean")) {
+      throw new Error("Release build requires valid published site settings");
+    }
     if (!data) {
       const envDonations =
         process.env.DONATIONS_ENABLED ?? process.env.NEXT_PUBLIC_DONATIONS_ENABLED;
@@ -83,6 +87,7 @@ export async function getSiteSettings(): Promise<SiteSettings> {
         : [],
     };
   } catch (error) {
+    if (process.env.HOPE_CMS_MODE === 'release') throw error;
     console.error("Failed to fetch site settings from Sanity, using defaults:", error);
     const envDonations =
       process.env.DONATIONS_ENABLED ?? process.env.NEXT_PUBLIC_DONATIONS_ENABLED;
@@ -370,6 +375,7 @@ export const projectStoryBySlugQuery = `*[_type == "projectStory" && slug.curren
  * Sorts all stories by display order ascending (defaulting un-ordered stories to 999).
  */
 export async function getProjectStories(): Promise<ProjectStoryCard[]> {
+  if (process.env.HOPE_CMS_MODE === 'synthetic') return FALLBACK_CARD_LIST;
   try {
     const data = await client.fetch<SanityProjectStory[]>(
       projectStoriesQuery,
@@ -383,6 +389,7 @@ export async function getProjectStories(): Promise<ProjectStoryCard[]> {
     );
 
     if (!Array.isArray(data) || data.length === 0) {
+      if (process.env.HOPE_CMS_MODE === 'release') throw new Error("Release build requires published project stories");
       return FALLBACK_CARD_LIST;
     }
 
@@ -419,6 +426,7 @@ export async function getProjectStories(): Promise<ProjectStoryCard[]> {
 
     return merged;
   } catch (error) {
+    if (process.env.HOPE_CMS_MODE === 'release') throw error;
     console.error("Failed to fetch project stories from Sanity, using fallback stories:", error);
     return FALLBACK_CARD_LIST;
   }
@@ -434,7 +442,7 @@ export async function getProjectStoryBySlug(
   slug: string
 ): Promise<UnifiedProjectStory | null> {
   try {
-    const data = await client.fetch<SanityProjectStory | null>(
+    const data = process.env.HOPE_CMS_MODE === 'synthetic' ? null : await client.fetch<SanityProjectStory | null>(
       projectStoryBySlugQuery,
       { slug },
       {
@@ -475,7 +483,7 @@ export async function getProjectStoryBySlug(
       };
     }
   } catch (error) {
-    if (!FALLBACK_PROJECT_STORIES[slug]) {
+    if (process.env.HOPE_CMS_MODE === 'release' || !FALLBACK_PROJECT_STORIES[slug]) {
       throw error;
     }
     console.error(`Failed to fetch story "${slug}" from Sanity, checking fallback:`, error);

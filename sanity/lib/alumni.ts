@@ -3,6 +3,7 @@ import { resolveAlumniDirectory } from '@/lib/alumni';
 import { alumniMembersQuery } from './queries';
 
 export async function getAlumniDirectory() {
+  if (process.env.HOPE_CMS_MODE === 'synthetic') return resolveAlumniDirectory(async () => []);
   return resolveAlumniDirectory(async () => {
     // Match KAN-11: configuration and fetch failures are caught by the fallback.
     const [{ client }, { urlFor }] = await Promise.all([import('./client'), import('./image')]);
@@ -22,5 +23,5 @@ export async function getAlumniDirectory() {
       }
       return { ...record, headshotUrl, headshotAlt: record.headshot?.alt };
     });
-  });
+  }, process.env.HOPE_CMS_MODE === 'release');
 }
