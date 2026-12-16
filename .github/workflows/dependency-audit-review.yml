@@ -3,12 +3,11 @@ name: Dependency and Studio validation
 on:
   pull_request:
     branches: [main]
-    paths:
-      - 'package.json'
-      - 'package-lock.json'
-      - 'sanity.config.ts'
-      - 'sanity/**'
-      - '.github/workflows/dependency-audit-review.yml'
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 13 * * 1' # weekly UTC
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -40,8 +39,10 @@ jobs:
         run: |
           node --version
           npm --version
-          sha256sum package-lock.json
+          sha256sum package-lock.json > "$RUNNER_TEMP/hope-lock.sha256"
+          cat "$RUNNER_TEMP/hope-lock.sha256"
           npm ci --no-audit
+          sha256sum --check "$RUNNER_TEMP/hope-lock.sha256"
           git diff --exit-code -- package.json package-lock.json
           npm ls sanity @sanity/cli @sanity/cli-build node-html-parser css-select css-what
       - name: Require clean full and production-only audits
@@ -67,11 +68,19 @@ jobs:
           NODE
           done
           exit "$result"
+      - name: Test scoped parser APIs without deploying Studio
+        if: ${{ always() && steps.install.outcome == 'success' }}
+        run: node --test tests/sanity-parser.test.mjs
       - name: Extract Studio schema with synthetic settings
         if: ${{ always() && steps.install.outcome == 'success' }}
-        run: npx --no-install sanity schema extract --path "$RUNNER_TEMP/hope-schema.json"
+        run: |
+          schema_dir="$(mktemp -d .hope-schema.XXXXXXXX)"
+          trap 'rm -rf "$schema_dir"' EXIT
+          npx --no-install sanity schema extract --path "$schema_dir/schema.json"
+          test -s "$schema_dir/schema.json"
+          mv "$schema_dir/schema.json" "$RUNNER_TEMP/hope-schema.json"
       - name: Compare PR base lockfile against current advisories (diagnostic)
-        if: ${{ always() && steps.install.outcome == 'success' }}
+        if: ${{ always() && steps.install.outcome == 'success' && github.event_name == 'pull_request' }}
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         shell: bash

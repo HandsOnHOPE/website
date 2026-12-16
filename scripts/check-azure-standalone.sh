@@ -7,10 +7,17 @@ if [[ "$(uname -s)" != Linux ]]; then
   echo "Use a Linux build environment compatible with the intended App Service runtime." >&2
   exit 1
 fi
-: "${NEXT_PUBLIC_SANITY_PROJECT_ID:?Set the intended public Sanity project ID}"
-: "${NEXT_PUBLIC_SANITY_DATASET:?Set the intended public Sanity dataset}"
-: "${NEXT_PUBLIC_DONATIONS_ENABLED:?Set the safe fallback explicitly}"
-[[ "$NEXT_PUBLIC_DONATIONS_ENABLED" == false ]] || { echo "This preview check requires donations OFF." >&2; exit 1; }
+: "${HOPE_CMS_MODE:?Select synthetic or release mode explicitly}"
+# Synthetic check has no CMS network calls. Release check is a public read-only preflight.
+node scripts/check-cms-build.mjs
+if [[ "$HOPE_CMS_MODE" == release ]]; then
+  [[ -z "$(git status --porcelain)" ]] || { echo "Release build requires a clean checkout." >&2; exit 1; }
+  [[ ! -e .next ]] || { echo "Release build requires no previous Next build output." >&2; exit 1; }
+  if find . -maxdepth 1 \( -name '.env' -o -name '.env.*' \) ! -name '.env.example' -print -quit | grep -q .; then
+    echo "Release build uses explicitly provided public settings, not local .env files." >&2
+    exit 1
+  fi
+fi
 export HOPE_STANDALONE_BUILD=true NEXT_TELEMETRY_DISABLED=1
 export NODE_ENV=production
 work="$(mktemp -d "${TMPDIR:-/tmp}/hope-standalone.XXXXXXXX")"
@@ -22,18 +29,44 @@ cleanup() {
 trap cleanup EXIT
 # Use the repository's existing font, rendering and image settings.
 npm run build
+node scripts/check-cms-build.mjs
 test -f .next/standalone/server.js
 mkdir -p "$work/package"
 cp -a .next/standalone/. "$work/package/"
 cp -a public "$work/package/"
 cp -a .next/static "$work/package/.next/"
-if find "$work/package" -type f \( -name '.env' -o -name '.env.*' -o -name '*.pem' -o -name '*.key' \) -print -quit | grep -q .; then
+if find "$work/package" -type l -print -quit | grep -q .; then
+  echo "Symlink found in standalone package; review its destination before packaging." >&2
+  exit 1
+fi
+if find "$work/package" \( -name '.env' -o -name '.env.*' -o -name '.npmrc' -o -name '.git' -o -name '*.pem' -o -name '*.key' -o -name '*.pfx' -o -name '*.p12' \) -print -quit | grep -q .; then
   echo "Unexpected configuration or key file in the package; refusing to package." >&2
   exit 1
 fi
+# Record only approved public configuration and immutable input identities.
+node --input-type=module - "$work/package/build-info.json" <<'NODE'
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+const run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8' }).trim();
+const manifest = {
+  checkoutCommit: run('git', ['rev-parse', 'HEAD']),
+  lockfileSha256: createHash('sha256').update(readFileSync('package-lock.json')).digest('hex'),
+  node: process.version,
+  npm: run('npm', ['--version']),
+  buildId: readFileSync('.next/BUILD_ID', 'utf8').trim(),
+  cmsMode: process.env.HOPE_CMS_MODE,
+  project: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID,
+  dataset: process.env.NEXT_PUBLIC_SANITY_DATASET,
+  apiVersion: process.env.NEXT_PUBLIC_SANITY_API_VERSION || '2026-11-05',
+  donationFallback: 'off',
+};
+writeFileSync(process.argv[2], JSON.stringify(manifest, null, 2) + '\n');
+console.log('Build provenance:', JSON.stringify(manifest));
+NODE
 # Keep the test archive outside the repository and verify the ZIP actually starts.
 archive="$work/hope-website.zip"
-( cd "$work/package" && zip -qr "$archive" . )
+( cd "$work/package" && zip -qry "$archive" . )
 sha256sum "$archive"
 echo "ZIP bytes: $(wc -c < "$archive")"
 mkdir "$work/unpacked"
@@ -66,12 +99,12 @@ if grep -Eq 'href="/(privacy|accessibility)(/|")' "$work/home.html"; then
   exit 1
 fi
 echo "Unpublished policy links absent from rendered homepage."
-for route in / /history /about /partners /partners-and-collaborations /support /donate /studio /stories/elis-bike-arm; do
+for route in / /history /about /alumni /our-work /contact /get-help /get-involved /partners /partners-and-collaborations /support /donate /studio /stories/elis-bike-arm /stories/ppe-response /stories/hands-on-beginnings /sitemap.xml; do
   code="$(curl --silent --show-error --max-time 45 -o "$work/response.html" -w '%{http_code}' "$base$route")"
   echo "$route HTTP $code"
   [[ "$code" == 200 ]] || { cat "$work/server.log"; exit 1; }
   if [[ "$route" == /support || "$route" == /donate ]]; then
-    grep -q 'Support Inquiry' "$work/response.html"
+    node scripts/check-support-preview.mjs "$work/response.html" || { echo "OFF support check failed: $route" >&2; cat "$work/server.log"; exit 1; }
   fi
 done
 # Check actual compressed responses for the two largest images identified during the trial.
@@ -83,12 +116,13 @@ for name in 01_Eli_Bike_Arm_Detail.jpg 09_HOPE_Face_Shield_Frames.png; do
     type="$(curl --fail --silent --show-error --max-time 60 -H 'Accept: image/webp' --get --data-urlencode "url=$source" --data-urlencode "w=$width" --data-urlencode 'q=75' -o "$work/image.webp" -w '%{content_type}' "$base/_next/image")"
     bytes="$(wc -c < "$work/image.webp")"
     echo "Image $name width=$width original=$original optimized=$bytes type=$type"
-    [[ "$type" == image/webp* && "$bytes" -gt 0 && "$bytes" -lt "$original" ]]
+    [[ "$type" == image/webp* && "$bytes" -gt 0 && "$bytes" -lt "$original" ]] || { echo "Image optimization check failed: $name width=$width type=$type bytes=$bytes" >&2; cat "$work/server.log"; exit 1; }
   done
 done
 echo "Unpacked standalone smoke checks passed. No deployment performed."
 # Keep only the reportable hash by default; retain ZIP explicitly for an authorized build.
 if [[ -n "${HOPE_PACKAGE_OUTPUT:-}" ]]; then
+  [[ "$HOPE_CMS_MODE" == release && "$HOPE_PACKAGE_OUTPUT" == /* ]] || { echo "Only a real release may be retained at an absolute path." >&2; exit 1; }
   output="$(realpath -m "$HOPE_PACKAGE_OUTPUT")"
   if [[ -e "$output" ]]; then echo "Output already exists: $output" >&2; exit 1; fi
   cp "$archive" "$output"

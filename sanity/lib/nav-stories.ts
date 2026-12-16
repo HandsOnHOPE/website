@@ -9,6 +9,7 @@ const navStoriesQuery = `*[_type == "projectStory" && defined(slug.current)] | o
 
 /** Stories for the navbar's Stories dropdown: newest Sanity stories, then the foundational three, at most 5. */
 export async function getNavStories(): Promise<NavStory[]> {
+  if (process.env.HOPE_CMS_MODE === 'synthetic') return [...fallbackNavStories];
   try {
     // Imported inside the guard so the site still renders when CMS configuration is absent.
     const { client } = await import('./client');
@@ -19,6 +20,7 @@ export async function getNavStories(): Promise<NavStory[]> {
     });
     return mergeNavStories(records);
   } catch (error) {
+    if (process.env.HOPE_CMS_MODE === 'release') throw error;
     console.error('Failed to fetch nav stories from Sanity, using fallback stories:', error);
     return [...fallbackNavStories];
   }

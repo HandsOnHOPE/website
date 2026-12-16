@@ -26,11 +26,12 @@ The release candidate contains an opt-in standalone configuration and a Linux bu
 
 ```bash
 # Build-only acceptance test with synthetic settings. Never deploy this package.
+export HOPE_CMS_MODE=synthetic
 export NEXT_PUBLIC_SANITY_PROJECT_ID=buildtest
 export NEXT_PUBLIC_SANITY_DATASET=production
 export NEXT_PUBLIC_DONATIONS_ENABLED=false DONATIONS_ENABLED=false
 npm ci --no-audit
-node --test tests/*.test.mjs
+env -u HOPE_CMS_MODE node --test tests/*.test.mjs
 npx --no-install next typegen
 npx --no-install tsc --noEmit
 npm run lint
@@ -39,7 +40,9 @@ npm audit --omit=dev
 bash scripts/check-azure-standalone.sh
 ```
 
-The script opts into Next.js standalone output, copies public and static files into a temporary Linux archive, starts the unpacked server on loopback, checks routes, donation fallback and rendered policy links, and tests optimized WebP responses. It reports ZIP size and SHA-256 and deletes the temporary ZIP by default. Only for a separately authorized retained build, set HOPE_PACKAGE_OUTPUT to a new absolute path. Use the intended public CMS variables (including the intended API version) for an actual preview build rather than the synthetic settings. The script requires donation fallback OFF; ensure the CMS's actual setting is appropriate separately. No write token is necessary for public reads.
+The script checks the explicit mode before and after the build. Synthetic mode requires buildtest/production, serves local fixture/fallback content, makes no application CMS queries and refuses retained output. It does not authenticate Studio. The script opts into standalone output, records public build provenance in build-info.json (checkout commit, lockfile hash, toolchain, build ID, mode/project/dataset/API version), rejects symlinks and selected credential filenames, smoke-tests an unpacked ZIP on loopback including the actual support CTA and optimized images, then reports size and SHA-256. The scan is not a complete secrets scan; review contents and provenance before use.
+
+For a separately authorized real-data preview, use a clean Linux checkout without previous .next output or local .env files. Use HOPE_CMS_MODE=release, the approved HOPE public project, NEXT_PUBLIC_SANITY_DATASET and independently confirmed HOPE_EXPECTED_SANITY_DATASET (must match), intended public API version, and both DONATIONS_ENABLED=false and NEXT_PUBLIC_DONATIONS_ENABLED=false. Preflight uses one read-only published Sanity query; requires the singleton siteSettings with donations OFF and published story/leader records. Release-mode builds fail on relevant CMS query failures rather than accepting fallback silently. Legitimately missing optional content may still use approved local fallback. Use HOPE_PACKAGE_OUTPUT only for an authorized real build at a new absolute path outside the checkout; synthetic output is always discarded. Inspect actual CMS content and compare known published markers on the preview before approval. No tokens, live updates or payment submissions. Do not persist HOPE_CMS_MODE on the real app: runtime outage fallback remains available after release acceptance.
 
 The trial's manual cached-font, request-time rendering and disabled optimizer adjustments are **not** reproduced in this candidate. The standard CI proves a network-capable build and synthetic runtime. It does not prove the artifact will fetch fresh real content or resolve every real deployment/runtime constraint. Verify these separately in an authorized preview; the running trial is not a target for this package.
 
@@ -47,7 +50,7 @@ Check that the archive contains the runtime entry point at its root, expected st
 
 ### 3. Preview deployment (approval required)
 
-Verify the HOPE tenant, intended resource group, app, budget and eligible grant coverage before any provisioning or upload. Use an isolated authorized preview. Upload the approved prebuilt ZIP without Azure build automation, configure the Node startup entry point (`node server.js`, binding to the assigned port and appropriate interface), and keep configuration separate from the artifact. Do not assume a read-only package mount will support all Next.js cache behavior. Verify the actual startup and write requirements in the preview.
+Verify the HOPE tenant, intended resource group, app, budget and eligible grant coverage before any provisioning or upload. Use an isolated authorized preview. Proposed first preview: one Linux instance; upload an approved prebuilt ZIP via extracted ZIP deployment (skip server-side build); configure startup as `HOSTNAME=0.0.0.0 node server.js` and consume the platform-assigned PORT, not an arbitrary hardcoded port. Leave HOPE_CMS_MODE unset on the deployed runtime. Keep the intended public build variables consistent with build-info.json; public Next variables are built into the artifact. Do not use WEBSITE_RUN_FROM_PACKAGE=1 until a separate writable ISR/image cache design is tested: that mode mounts wwwroot read-only. Verify the actual assigned port, bind address, cache writability, cache regeneration after restart, and cold start on the separately authorized preview. Do not scale beyond one instance until a shared cache/invalidation design is validated. These are proposed runtime decisions, not observations from the current trial.
 
 Confirm the exact preview origin and required Studio CORS settings separately; no token or CORS changes without approval. No custom domain or automatic production deployment at this stage.
 
@@ -59,7 +62,7 @@ Confirm the exact preview origin and required Studio CORS settings separately; n
 - Desktop/mobile image loading, representative response time, error rate, resource usage, restarts and independent uptime checks are satisfactory.
 - Full and runtime dependency findings reviewed; no unresolved unacceptable risk.
 - Actual usage, credit deductions, alert coverage and cleanup obligations reconciled.
-- Demonstrate rollback by restoring a previous validated artifact and matching configuration in preview. Preserve the existing live host and DNS rollback details before a separately approved public cutover.
+- Demonstrate rollback by retaining previous and new validated ZIPs, their SHA-256 digests, build-info.json, and the matching nonsecret app configuration in restricted HOPE storage. Deploy N, verify content and runtime; deploy N+1 and verify; redeploy N and its matching configuration and verify again. Record elapsed recovery time and post-rollback freshness. Keep the existing live host and DNS rollback details before a separately approved public cutover. A retained release build workflow, signed provenance/attestation and independent human authorization are still pending; do not deploy from synthetic CI.
 
 ## References
 

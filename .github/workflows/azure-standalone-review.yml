@@ -3,14 +3,8 @@ name: Azure standalone package review
 on:
   pull_request:
     branches: [main]
-    paths:
-      - 'next.config.ts'
-      - 'components/footer.tsx'
-      - 'tests/footer-links.test.mjs'
-      - 'scripts/check-azure-standalone.sh'
-      - '.github/workflows/azure-standalone-review.yml'
-      - 'package.json'
-      - 'package-lock.json'
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -21,6 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
+      HOPE_CMS_MODE: synthetic
       NEXT_PUBLIC_SANITY_PROJECT_ID: buildtest
       NEXT_PUBLIC_SANITY_DATASET: production
       NEXT_PUBLIC_DONATIONS_ENABLED: 'false'

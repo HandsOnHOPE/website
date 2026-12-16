@@ -151,3 +151,24 @@ test("getSiteSettings preserves active donation methods from Sanity while exclud
   assert.equal(settings.donationMethods.length, 1);
   assert.equal(settings.donationMethods[0].title, "PayPal Giving Fund");
 });
+
+test("synthetic CMS mode uses fixtures; release mode refuses fallback on fetch failure", async () => {
+  const before = process.env.HOPE_CMS_MODE;
+  let calls = 0;
+  const { getSiteSettings: read } = loadTypeScript("../sanity/lib/queries.ts", {
+    "./client": { client: { fetch: async () => { calls++; throw new Error("offline fixture"); } } },
+  });
+  try {
+    process.env.HOPE_CMS_MODE = "synthetic";
+    assert.equal((await read()).donationsEnabled, false);
+    assert.equal(calls, 0);
+    process.env.HOPE_CMS_MODE = "release";
+    await assert.rejects(read(), /offline fixture/);
+    assert.equal(calls, 1);
+    delete process.env.HOPE_CMS_MODE;
+    assert.equal(typeof (await read()).donationsEnabled, "boolean");
+  } finally {
+    if (before === undefined) delete process.env.HOPE_CMS_MODE;
+    else process.env.HOPE_CMS_MODE = before;
+  }
+});

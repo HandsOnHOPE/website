@@ -5,6 +5,7 @@ export const contactEmailsQuery = `*[_type == "siteSettings" && _id == "siteSett
 
 /** Read only published settings. Every route works before any CMS configuration is created. */
 export async function getContactEmails() {
+  if (process.env.HOPE_CMS_MODE === 'synthetic') return resolveContactEmails(null);
   try {
     const { client } = await import('./client');
     const data = await client.fetch<unknown>(contactEmailsQuery, {}, {
@@ -12,5 +13,8 @@ export async function getContactEmails() {
       signal: AbortSignal.timeout(5000),
     });
     return resolveContactEmails(data);
-  } catch { return resolveContactEmails(null); }
+  } catch (error) {
+    if (process.env.HOPE_CMS_MODE === 'release') throw error;
+    return resolveContactEmails(null);
+  }
 }

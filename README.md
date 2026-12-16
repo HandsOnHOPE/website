@@ -24,7 +24,7 @@ For product goals and additional context, see [PRODUCT.md](./PRODUCT.md).
 
 ### Prerequisites
 
-- Node.js compatible with the installed Next.js version.
+- Node.js 22.23.1 (the validated toolchain; see `.nvmrc`) for CI and portable builds.
 - npm (the repository includes `package-lock.json`).
 
 ### Install and run
@@ -93,7 +93,7 @@ cp .env.example .env.local
 
 | Variable | Required | Description | Example / Default |
 | --- | --- | --- | --- |
-| `NEXT_PUBLIC_SANITY_PROJECT_ID` | **Yes** | Sanity project ID, validated by `sanity/env.ts` on build/runtime | `a1pyoa63` |
+| `NEXT_PUBLIC_SANITY_PROJECT_ID` | **Yes** | Sanity project ID, nonempty; use the approved HOPE project for real release builds | approved HOPE public project ID |
 | `NEXT_PUBLIC_SANITY_DATASET` | **Yes** | Sanity dataset name | `production` |
 | `NEXT_PUBLIC_SANITY_API_VERSION` | No | Sanity API version date (`YYYY-MM-DD`) | `2026-11-05` |
 | `NEXT_PUBLIC_DONATIONS_ENABLED` | No | Feature flag to enable or disable donation workflows | `false` |
@@ -119,6 +119,8 @@ The schema defines a `siteSettings` singleton, shown in Studio as **Site Setting
 - Configure each method's title, destination URL, button label, optional note and badge, and button color theme. A custom color theme requires a valid hex color.
 
 The support/donation page reads these settings on the server through `getSiteSettings()` in `sanity/lib/queries.ts`. Settings are cached with a 30-second revalidation interval. If the document is missing or a fetch fails, the page falls back to donations being off (or the environment flag) and no donation methods; fetch failures are logged on the server. Publish changes in Studio for them to take effect on the public site.
+
+For isolated CI builds, use `HOPE_CMS_MODE=synthetic` with `buildtest/production` and both donation fallback variables explicitly false. The fixture build does not query Sanity. For separately authorized real preview artifacts, use the [Azure release runbook](docs/AZURE_DEPLOYMENT_RUNBOOK.md): explicit `HOPE_CMS_MODE=release`, approved public project and confirmed dataset, published-content preflight and strict build checks. The ordinary unflagged app retains runtime outage fallbacks. Do not persist release/synthetic mode in a real hosting environment.
 
 ### How the integration is organized
 
