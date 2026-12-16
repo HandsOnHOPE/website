@@ -9,7 +9,6 @@ if [[ "$(uname -s)" != Linux ]]; then
 fi
 : "${HOPE_CMS_MODE:?Select synthetic or release mode explicitly}"
 # Synthetic check has no CMS network calls. Release check is a public read-only preflight.
-node scripts/check-cms-build.mjs
 if [[ "$HOPE_CMS_MODE" == release ]]; then
   [[ -z "$(git status --porcelain)" ]] || { echo "Release build requires a clean checkout." >&2; exit 1; }
   [[ ! -e .next ]] || { echo "Release build requires no previous Next build output." >&2; exit 1; }
@@ -27,9 +26,13 @@ cleanup() {
   rm -rf "$work"
 }
 trap cleanup EXIT
+node scripts/check-cms-build.mjs > "$work/cms-before.json"
+cat "$work/cms-before.json"
 # Use the repository's existing font, rendering and image settings.
 npm run build
-node scripts/check-cms-build.mjs
+node scripts/check-cms-build.mjs > "$work/cms-after.json"
+cat "$work/cms-after.json"
+cmp "$work/cms-before.json" "$work/cms-after.json" || { echo 'CMS counts or story routes changed during the build; retry after editorial activity.' >&2; exit 1; }
 test -f .next/standalone/server.js
 mkdir -p "$work/package"
 cp -a .next/standalone/. "$work/package/"
@@ -107,6 +110,7 @@ for route in / /history /about /alumni /our-work /contact /get-help /get-involve
     node scripts/check-support-preview.mjs "$work/response.html" || { echo "OFF support check failed: $route" >&2; cat "$work/server.log"; exit 1; }
   fi
 done
+node scripts/check-story-preview.mjs "$base" "$work/cms-after.json"
 # Check actual compressed responses for the two largest images identified during the trial.
 # Originals and their approved imagery are preserved.
 for name in 01_Eli_Bike_Arm_Detail.jpg 09_HOPE_Face_Shield_Frames.png; do

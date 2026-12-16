@@ -153,22 +153,24 @@ test("getSiteSettings preserves active donation methods from Sanity while exclud
 });
 
 test("synthetic CMS mode uses fixtures; release mode refuses fallback on fetch failure", async () => {
-  const before = process.env.HOPE_CMS_MODE;
+  const keys = ['HOPE_CMS_MODE', 'NEXT_PUBLIC_SANITY_PROJECT_ID', 'NEXT_PUBLIC_SANITY_DATASET', 'HOPE_EXPECTED_SANITY_DATASET'];
+  const before = Object.fromEntries(keys.map(key => [key, process.env[key]]));
   let calls = 0;
   const { getSiteSettings: read } = loadTypeScript("../sanity/lib/queries.ts", {
     "./client": { client: { fetch: async () => { calls++; throw new Error("offline fixture"); } } },
   });
   try {
-    process.env.HOPE_CMS_MODE = "synthetic";
+    Object.assign(process.env, { HOPE_CMS_MODE: "synthetic", NEXT_PUBLIC_SANITY_PROJECT_ID: "buildtest", NEXT_PUBLIC_SANITY_DATASET: "production" });
     assert.equal((await read()).donationsEnabled, false);
     assert.equal(calls, 0);
-    process.env.HOPE_CMS_MODE = "release";
+    Object.assign(process.env, { HOPE_CMS_MODE: "release", NEXT_PUBLIC_SANITY_PROJECT_ID: "68nicihm", HOPE_EXPECTED_SANITY_DATASET: "production" });
     await assert.rejects(read(), /offline fixture/);
     assert.equal(calls, 1);
     delete process.env.HOPE_CMS_MODE;
     assert.equal(typeof (await read()).donationsEnabled, "boolean");
   } finally {
-    if (before === undefined) delete process.env.HOPE_CMS_MODE;
-    else process.env.HOPE_CMS_MODE = before;
+    for (const key of keys) {
+      if (before[key] === undefined) delete process.env[key]; else process.env[key] = before[key];
+    }
   }
 });

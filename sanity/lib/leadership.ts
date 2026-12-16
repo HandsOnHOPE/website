@@ -1,4 +1,5 @@
 import 'server-only';
+import { cmsMode } from '../../lib/cms-policy.mjs';
 import { resolveLeadership } from '@/lib/leadership';
 import { leadersQuery } from './queries';
 import type { SanityImageSource } from '@sanity/image-url';
@@ -9,7 +10,8 @@ interface LeaderRecord {
 
 /** Fetch published leaders and build hotspot-aware portraits without requiring CMS writes. */
 export async function getLeadership() {
-  if (process.env.HOPE_CMS_MODE === 'synthetic') return resolveLeadership(async () => []);
+  const mode = cmsMode();
+  if (mode === 'synthetic') return resolveLeadership(async () => []);
   return resolveLeadership(async () => {
     // Import env-dependent helpers inside the guarded load so About keeps working
     // when CMS configuration is absent or a request fails.
@@ -30,5 +32,5 @@ export async function getLeadership() {
       }
       return { ...record, headshotUrl };
     });
-  }, process.env.HOPE_CMS_MODE === 'release');
+  }, mode === 'release');
 }
