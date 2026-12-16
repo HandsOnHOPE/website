@@ -1,0 +1,66 @@
+name: Dependency and Studio validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'sanity.config.ts'
+      - 'sanity/**'
+      - '.github/workflows/dependency-audit-review.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Audit locked dependencies and extract Studio schema
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_SANITY_PROJECT_ID: buildtest
+      NEXT_PUBLIC_SANITY_DATASET: production
+      NEXT_PUBLIC_DONATIONS_ENABLED: 'false'
+      DONATIONS_ENABLED: 'false'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22.23.1'
+          cache: npm
+      - name: Verify locked installation
+        run: |
+          node --version
+          npm --version
+          sha256sum package-lock.json
+          npm ci --no-audit
+          git diff --exit-code -- package.json package-lock.json
+          npm ls sanity @sanity/cli @sanity/cli-build node-html-parser css-select css-what
+      - name: Require clean full and production-only audits
+        shell: bash
+        run: |
+          result=0
+          for scope in full production; do
+            args=()
+            if [[ "$scope" == production ]]; then args+=(--omit=dev); fi
+            status=0
+            npm audit "${args[@]}" --json > "$RUNNER_TEMP/hope-audit-$scope.json" || status=$?
+            node --input-type=module - "$RUNNER_TEMP/hope-audit-$scope.json" "$scope" "$status" <<'NODE' || result=1
+          import { readFileSync } from 'node:fs';
+          const [, , file, scope, status] = process.argv;
+          const report = JSON.parse(readFileSync(file, 'utf8'));
+          const counts = report.metadata?.vulnerabilities;
+          if (report.error || !counts || !report.vulnerabilities) throw new Error('Audit incomplete; not a clean result.');
+          console.log(JSON.stringify({ scope, npmExitCode: Number(status), counts, packages: Object.keys(report.vulnerabilities) }));
+          if (counts.total !== 0 || Number(status) !== 0) process.exitCode = 1;
+          NODE
+          done
+          exit "$result"
+      - name: Extract Studio schema with synthetic settings
+        run: npx --no-install sanity schema extract --path "$RUNNER_TEMP/hope-schema.json"
