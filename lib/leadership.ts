@@ -37,11 +37,14 @@ export function normalizeLeaders(records: unknown): Leader[] {
 }
 
 /** Preserve the approved static profiles when CMS reads fail or yield no valid leaders. */
-export async function resolveLeadership(load: () => Promise<unknown>): Promise<readonly Leader[]> {
+export async function resolveLeadership(load: () => Promise<unknown>, requireCms = false): Promise<readonly Leader[]> {
   try {
-    const records = normalizeLeaders(await load());
+    const raw = await load();
+    const records = normalizeLeaders(raw);
+    if (requireCms && (!Array.isArray(raw) || records.length !== raw.length || records.length === 0)) throw new Error('Release build requires valid published leaders');
     return records.length ? records : fallbackLeaders;
-  } catch {
+  } catch (error) {
+    if (requireCms) throw error;
     return fallbackLeaders;
   }
 }

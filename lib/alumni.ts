@@ -141,11 +141,14 @@ export function alumniDirectoryFromMembers(members: readonly AlumniMember[]) {
   return { presidents: sortPresidents(presidents), contributors: sortContributors(contributors) };
 }
 
-export async function resolveAlumniDirectory(load: () => Promise<unknown>) {
+export async function resolveAlumniDirectory(load: () => Promise<unknown>, requireCms = false) {
   try {
-    const records = normalizeAlumniMembers(await load());
+    const raw = await load();
+    const records = normalizeAlumniMembers(raw);
+    if (requireCms && (!Array.isArray(raw) || records.length !== raw.length)) throw new Error('Malformed published alumni records');
     return records.length ? alumniDirectoryFromMembers(records) : fallbackAlumniDirectory;
-  } catch {
+  } catch (error) {
+    if (requireCms) throw error;
     return fallbackAlumniDirectory;
   }
 }

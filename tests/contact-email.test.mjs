@@ -13,7 +13,7 @@ function load(path, imports = {}) {
   const { outputText } = ts.transpileModule(readFileSync(file, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
   });
-  const require = createRequire(import.meta.url), mod = new Module(filename);
+  const require = createRequire(file), mod = new Module(filename);
   mod.require = name => Object.hasOwn(imports, name) ? imports[name] : require(name);
   mod._compile(outputText, filename);
   return mod.exports;

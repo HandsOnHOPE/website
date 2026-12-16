@@ -59,7 +59,7 @@ function loadModule(path, imports = {}) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
       jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
   });
-  const require = createRequire(import.meta.url);
+  const require = createRequire(file);
   const compiled = new Module(filename);
   compiled.require = name => Object.hasOwn(imports, name) ? imports[name] : require(name);
   compiled._compile(outputText, filename);
@@ -172,4 +172,11 @@ test('main About markup and Tailwind outside leadership remain exactly unchanged
   const classes = s => [...s.slice(s.indexOf('<section id="leadership"')).matchAll(/className="([^"]+)"/g)].map(x=>x[1]);
   const updatedClasses = new Set(classes(current));
   for (const cls of classes(main)) assert(updatedClasses.has(cls) || updatedClasses.has('relative overflow-hidden '+cls));
+});
+
+test('release leaders requires a nonempty entirely valid published list', async () => {
+  for (const result of [[], null, [fallbackLeaders[0], { name: 'Invalid' }]]) {
+    await assert.rejects(resolveLeadership(async () => result, true), /valid published leaders/);
+  }
+  assert.equal((await resolveLeadership(async () => [fallbackLeaders[0]], true)).length, 1);
 });

@@ -6,6 +6,7 @@ import HistoricalStoryTemplate from "../_components/HistoricalStoryTemplate";
 import { getProjectStoryBySlug, getProjectStories } from "@/sanity/lib/queries";
 import { urlFor } from "@/sanity/lib/image";
 import { pageMetadata } from "@/lib/seo";
+import { cmsMode } from "@/lib/cms-policy.mjs";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -127,7 +128,8 @@ export async function generateStaticParams() {
     const stories = await getProjectStories();
     const slugs = stories.map((s) => ({ slug: s.slug }));
     return slugs.length > 0 ? slugs : defaultSlugs;
-  } catch {
+  } catch (error) {
+    if (cmsMode() === 'release') throw error;
     return defaultSlugs;
   }
 }
