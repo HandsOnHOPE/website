@@ -19,7 +19,7 @@ async function getPartners(): Promise<Partner[]> {
     try {
         const data = mode === 'release' ? await client.fetch(partnersQuery, {}, { perspective: 'published', signal: AbortSignal.timeout(10000) }) : (await sanityFetch({ query: partnersQuery })).data;
         const partners = data as Partner[] | null;
-        if (mode === 'release' && (!Array.isArray(partners) || !partners.length || partners.some(p => !p || typeof p !== 'object'))) throw new Error('Release requires valid published partners');
+        if (mode === 'release' && (!Array.isArray(partners) || !partners.length || partners.some(p => !p || typeof p._id !== 'string' || !p._id.trim() || typeof p.name !== 'string' || !p.name.trim()))) throw new Error('Release requires valid published partners');
         if (partners?.length) return partners;
     } catch (error) {
         if (mode === 'release') throw error;

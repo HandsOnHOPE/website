@@ -54,6 +54,8 @@ import { createHash } from 'node:crypto';
 const run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8' }).trim();
 const manifest = {
   checkoutCommit: run('git', ['rev-parse', 'HEAD']),
+  // A pull-request run normally builds GitHub's synthetic merge checkout, not the head alone.
+  pullRequestHead: process.env.HOPE_PR_HEAD_SHA || null,
   lockfileSha256: createHash('sha256').update(readFileSync('package-lock.json')).digest('hex'),
   node: process.version,
   npm: run('npm', ['--version']),

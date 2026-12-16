@@ -15,6 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
+      HOPE_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       HOPE_CMS_MODE: synthetic
       NEXT_PUBLIC_SANITY_PROJECT_ID: buildtest
       NEXT_PUBLIC_SANITY_DATASET: production
