@@ -11,3 +11,11 @@ Before public use, review Sanity CLI and authenticated Studio behavior with the 
 Advisories: https://github.com/advisories/GHSA-4x64-245j-54h4 ; https://github.com/advisories/GHSA-2xp8-p559-r942 ; https://github.com/advisories/GHSA-9j36-46c5-8qff
 
 No credentials, actual CMS writes or deployment are used in the release-candidate CI.
+
+## December 16 advisory refresh
+
+Integrated candidate 85641856 verified the parser fix: the former six findings are absent. Registry refresh nevertheless reported two distinct findings, SemVer (moderate, GHSA-rfgr-cjwv-66j6) and Vite (critical, GHSA-p4f5-76q4-ffq7). A separate base-lockfile audit in run 49901038483 confirmed **eight findings on unchanged main d660add** (seven moderate, one critical) versus two on the initial candidate in both audit scopes. Studio schema extraction passed independently. Vite's advisory concerns explicitly network-exposed development servers; nothing in this report demonstrates exploitation or that the production server exposes a Vite dev server. SemVer concerns processing untrusted range strings. Do not expose development servers to untrusted networks; keep the public production runtime and frozen Azure trial distinct.
+
+The additional disposable resolution (run 49901378447) uses `npm update vite semver --package-lock-only --ignore-scripts --no-audit`, with no package.json changes. It changed exactly four package entries: Vite 7.3.7 → 7.3.8, root SemVer 6.3.1 → 6.3.2, and the two nested SemVer 7.7.4 copies under @typescript-eslint/typescript-estree and is-bun-module → 7.8.6. All versions remain in their existing dependency ranges. The regenerated lockfile SHA-256 is `b69daeb71dbdb10c5484fdab689a6556b0686fb3cfc9c7930b8d849cd7de3cce` (CI must verify this hash in the locked installation). These are in-range updates, not new overrides. The final candidate must pass both audits, schema extraction, website CI and portable package tests before it can advance. Maintain the no-merge/no-deployment boundary pending authorization, real-CMS/Studio and rollback checks.
+
+Additional advisories: https://github.com/advisories/GHSA-p4f5-76q4-ffq7 ; https://github.com/advisories/GHSA-rfgr-cjwv-66j6
