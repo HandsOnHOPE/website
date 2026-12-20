@@ -85,6 +85,39 @@ for package in css-what css-select node-html-parser @sanity/cli @sanity/cli-buil
   echo "--- $package"
   find "$work/unpacked" -path "*/node_modules/$package/package.json" -print
 done
+
+# Test the built startup hook by simulating Azure markers on loopback only.
+for invalid_mode in synthetic release "" unknown; do
+  status=0
+  (
+    cd "$work/unpacked"
+    timeout -k 2s 20s env WEBSITE_SITE_NAME=hope-ci-simulated HOPE_CMS_MODE="$invalid_mode" HOSTNAME=127.0.0.1 PORT=18766 node server.js
+  ) > "$work/guard.log" 2>&1 || status=$?
+  if [[ "$status" == 0 || "$status" == 124 || "$status" == 137 ]] || ! grep -Fq 'HOPE_CMS_MODE must be unset on Azure App Service runtime' "$work/guard.log"; then
+    echo "Azure startup guard did not reject a present build-only CMS mode." >&2
+    cat "$work/guard.log"
+    exit 1
+  fi
+done
+echo "Azure startup guard rejected all present CMS mode values in the unpacked artifact."
+# Correct unflagged simulated Azure runtime must start and serve local readiness.
+(
+  cd "$work/unpacked"
+  exec env -u HOPE_CMS_MODE WEBSITE_SITE_NAME=hope-ci-simulated HOSTNAME=127.0.0.1 PORT=18766 node server.js
+) > "$work/azure-runtime.log" 2>&1 &
+server_pid=$!
+ready=false
+for attempt in {1..40}; do
+  if curl --silent --fail --max-time 2 http://127.0.0.1:18766/api/healthz -o "$work/health.json"; then ready=true; break; fi
+  kill -0 "$server_pid" 2>/dev/null || break
+  sleep 1
+done
+if [[ "$ready" != true ]]; then cat "$work/azure-runtime.log"; exit 1; fi
+node -e 'const a=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); if (JSON.stringify(a)!==JSON.stringify({status:"ok"})) process.exit(1)' "$work/health.json"
+kill "$server_pid" 2>/dev/null || true
+wait "$server_pid" 2>/dev/null || true
+server_pid=""
+echo "Unflagged simulated Azure startup and local readiness passed."
 (
   cd "$work/unpacked"
   exec env HOSTNAME=127.0.0.1 PORT=18765 node server.js
@@ -98,6 +131,22 @@ for attempt in {1..40}; do
   sleep 1
 done
 if [[ "$ready" != true ]]; then cat "$work/server.log"; exit 1; fi
+# Check host-specific canonicalization without following external redirects.
+for host in handsonhope.ngo www.handsonhope.ngo hope-ci-simulated.azurewebsites.net; do
+  code="$(curl --silent --show-error --max-time 10 -H "Host: $host" -D "$work/health.headers" -o "$work/health.json" -w '%{http_code}' "$base/api/healthz")"
+  [[ "$code" == 200 ]]
+  grep -Eiq '^cache-control:.*no-store' "$work/health.headers"
+  node -e 'const a=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); if (JSON.stringify(a)!==JSON.stringify({status:"ok"})) process.exit(1)' "$work/health.json"
+done
+for path in '/?from=quick' '/partners?source=trial&x=2'; do
+  result="$(curl --silent --show-error --max-time 10 -H 'Host: www.handsonhope.ngo' -o /dev/null -w '%{http_code}|%{redirect_url}' "$base$path")"
+  [[ "$result" == "308|https://handsonhope.ngo$path" ]] || { echo "Canonical redirect mismatch: $result" >&2; exit 1; }
+done
+for host in handsonhope.ngo hope-ci-simulated.azurewebsites.net wwwXhandsonhopeYngo; do
+  code="$(curl --silent --show-error --max-time 10 -H "Host: $host" -o /dev/null -w '%{http_code}' "$base/partners?source=trial")"
+  [[ "$code" == 200 ]] || { echo "Unexpected redirect/status on non-www host: $host $code" >&2; exit 1; }
+done
+echo "Canonical redirect and direct local readiness passed."
 # The unpublished policy pages intentionally have no footer destinations.
 if grep -Eq 'href="/(privacy|accessibility)(/|")' "$work/home.html"; then
   echo "A footer link points to an unpublished policy page." >&2

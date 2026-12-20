@@ -16,6 +16,17 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  // Only the exact public www alias redirects; the probe and preview hosts do not.
+  async redirects() {
+    return [
+      {
+        source: "/:path((?!api/healthz$).*)",
+        has: [{ type: "host", value: "www\\.handsonhope\\.ngo" }],
+        destination: "https://handsonhope.ngo/:path",
+        permanent: true,
+      },
+    ];
+  },
   /**
    * Rewrites /donate to /support so requests to /donate serve the support page
    * without creating an HTTP redirect loop with cached redirects.
