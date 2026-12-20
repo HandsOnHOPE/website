@@ -30,7 +30,7 @@ function loadModule(relativePath, imports) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
       jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
   });
-  const require = createRequire(import.meta.url);
+  const require = createRequire(file);
   const compiled = new Module(filename);
   compiled.require = (name) => {
     if (Object.hasOwn(imports, name)) {
@@ -284,4 +284,11 @@ test('selected CMS headshots and labels render through the real query, fetcher a
   const malformed = loadAlumniServer({ client: { fetch: async () => [{ ...dataset[1], headshot: { assetUrl } }] } });
   assert.equal((await malformed.getAlumniDirectory()).contributors[0].headshot, undefined);
   if (process.env.KAN27_REVIEW_HTML) writeFileSync(process.env.KAN27_REVIEW_HTML, html);
+});
+
+test('release alumni allows a valid empty result but refuses malformed records and transport failure', async () => {
+  assert.equal(await resolveAlumniDirectory(async () => [], true), fallbackAlumniDirectory);
+  await assert.rejects(resolveAlumniDirectory(async () => null, true), /Malformed published alumni/);
+  await assert.rejects(resolveAlumniDirectory(async () => [fixture(), { name: 'Invalid' }], true), /Malformed published alumni/);
+  await assert.rejects(resolveAlumniDirectory(async () => { throw new Error('Outage'); }, true), /Outage/);
 });

@@ -16,10 +16,7 @@ const NEXT_STEP_LINKS = [
   { label: "Contact", href: "/contact" },
 ];
 
-const LEGAL_LINKS = [
-  { label: "Privacy", href: "/privacy" },
-  { label: "Accessibility", href: "/accessibility" },
-];
+// Restore Privacy and Accessibility links only when their approved pages exist.
 
 const linkClass =
   "rounded text-sm text-[#12303f] hover:underline underline-offset-4 " +
@@ -122,18 +119,6 @@ export default function Footer() {
             &copy; {new Date().getFullYear()} HOPE &middot; Hands On Prosthetic
             Engineering
           </p>
-          <ul className="flex flex-wrap gap-x-6 gap-y-2">
-            {LEGAL_LINKS.map((link) => (
-              <li key={link.href}>
-                <Link
-                  href={link.href}
-                  className="rounded hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#12303f]"
-                >
-                  {link.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
         </div>
       </div>
     </footer>

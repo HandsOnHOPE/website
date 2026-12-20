@@ -302,3 +302,36 @@ test("getProjectStoryBySlug rethrows fetch error when slug has no entry in FALLB
   assert.equal(fallbackStory.slug, "elis-bike-arm");
   assert.equal(fallbackStory.isFallback, true);
 });
+
+test('strict stories: valid empty list retains foundations; malformed data, network failure and collisions fail', async () => {
+  const keys = ['HOPE_CMS_MODE', 'NEXT_PUBLIC_SANITY_PROJECT_ID', 'NEXT_PUBLIC_SANITY_DATASET', 'HOPE_EXPECTED_SANITY_DATASET'];
+  const before = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  Object.assign(process.env, { HOPE_CMS_MODE: 'release', NEXT_PUBLIC_SANITY_PROJECT_ID: '68nicihm', NEXT_PUBLIC_SANITY_DATASET: 'production', HOPE_EXPECTED_SANITY_DATASET: 'production' });
+  let response = [];
+  const { getProjectStories: list, getProjectStoryBySlug: detail } = loadTypeScript("../sanity/lib/queries.ts", {
+    "./client": { client: { fetch: async (_query, _params, options) => {
+      assert.equal(options.perspective, 'published');
+      if (response instanceof Error) throw response;
+      return response;
+    } } },
+  });
+  try {
+    assert.deepEqual((await list()).map(s => s.slug), FALLBACK_CARD_LIST.map(s => s.slug));
+    response = null;
+    assert.equal((await detail('elis-bike-arm')).isFallback, true);
+    await assert.rejects(list(), /Malformed published story list/);
+    response = [{ title: 'New', slug: 'new-story' }];
+    assert.equal((await list()).length, 4);
+    response = [{ title: 'Replacement', slug: 'elis-bike-arm' }];
+    await assert.rejects(list(), /foundational story slug/);
+    response = { title: 'Replacement', slug: 'elis-bike-arm' };
+    await assert.rejects(detail('elis-bike-arm'), /foundational story slug/);
+    response = new Error('CMS offline');
+    await assert.rejects(list(), /CMS offline/);
+    await assert.rejects(detail('elis-bike-arm'), /CMS offline/);
+  } finally {
+    for (const key of keys) {
+      if (before[key] === undefined) delete process.env[key]; else process.env[key] = before[key];
+    }
+  }
+});
