@@ -16,13 +16,14 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  // Only the exact public www alias redirects; the probe and preview hosts do not.
+  // Match the live host's apex-to-www direction, including during rollback.
+  // Only the exact apex redirects; the health check and preview hosts do not.
   async redirects() {
     return [
       {
         source: "/:path((?!api/healthz$).*)",
-        has: [{ type: "host", value: "www\\.handsonhope\\.ngo" }],
-        destination: "https://handsonhope.ngo/:path",
+        has: [{ type: "host", value: "handsonhope\\.ngo" }],
+        destination: "https://www.handsonhope.ngo/:path",
         permanent: true,
       },
     ];
