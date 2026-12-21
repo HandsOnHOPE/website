@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
-export const SITE_URL = "https://handsonhope.ngo";
+// Preserve the live canonical hostname through cutover and rollback.
+export const SITE_URL = "https://www.handsonhope.ngo";
 
 export const SITE_NAME = "HOPE Inc.";
 export const OG_IMAGE = { url: "/og-image.png", width: 1200, height: 630, alt: "H.O.P.E. Hands on Prosthetic Engineering logo" };

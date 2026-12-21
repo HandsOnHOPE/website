@@ -4,7 +4,7 @@ For Ashley, Matthew, and Trinity. Based on the repository reviewed November 10, 
 
 ## 1. Open Studio and publish
 
-1. Open the confirmed website address and add `/studio`. The intended address is [handsonhope.ngo/studio](https://handsonhope.ngo/studio); whether that domain is connected and serving this version is **To confirm**. Ask the project administrator for the working deployment URL if needed (**To confirm**).
+1. Open the confirmed website address and add `/studio`. The intended address is [www.handsonhope.ngo/studio](https://www.handsonhope.ngo/studio); whether that domain is connected and serving this version is **To confirm**. Ask the project administrator for the working deployment URL if needed (**To confirm**).
 2. Sign in with your invited Sanity account. You need permission to read, create, edit, and publish content. If access is missing, contact the current Sanity project administrator (**To confirm**), coordinated through `aturner@handsonhope.ngo`.
 3. In **Content**, choose the content type below and open an existing record, or use the new-document control. Studio saves edits automatically as drafts; wait for its saved/synced status and resolve validation errors.
 4. Review the text and image in the editor. Studio list thumbnails are record previews, not previews of the website. This implementation has no website draft preview.
