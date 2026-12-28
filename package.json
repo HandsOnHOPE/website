@@ -65,6 +65,7 @@
     },
     "@sanity/cli-build@0.2.2": {
       "node-html-parser": "9.0.20"
-    }
+    },
+    "parse5": "8.1.1"
   }
 }
