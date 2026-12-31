@@ -40,25 +40,25 @@
   },
   "overrides": {
     "@oclif/core@4.14.0": {
-      "minimatch": "11.0.10"
+      "minimatch": "11.0.31"
     },
     "@sanity/cli@6.7.2": {
-      "tar": "8.1.4"
+      "tar": "8.2.3"
     },
     "@sanity/export@6.2.1": {
-      "tar": "8.1.4"
+      "tar": "8.2.3"
     },
     "@sanity/runtime-cli@15.2.1": {
       "adm-zip": "0.6.1"
     },
     "@typescript-eslint/typescript-estree@8.56.1": {
-      "minimatch": "11.0.10"
+      "minimatch": "11.0.31"
     },
     "@vercel/frameworks@3.21.1": {
       "js-yaml": "3.15.3"
     },
     "skills@1.7.6": {
-      "tar": "8.1.4"
+      "tar": "8.2.3"
     },
     "typeid-js@1.2.0": {
       "uuid": "11.1.1"
