@@ -335,3 +335,55 @@ test('strict stories: valid empty list retains foundations; malformed data, netw
     }
   }
 });
+
+test("Studio slug rule blocks invalid and foundational slugs without querying", async () => {
+  const field = projectStory.fields.find((f) => f.name === "slug");
+  const rule = { required: () => rule, custom: (validate) => validate };
+  const validate = field.validation(rule);
+  let calls = 0;
+  const context = {
+    document: { _id: "drafts.story-a" },
+    getClient() { calls++; throw new Error("Unexpected CMS access"); },
+  };
+  for (const value of [undefined, {}, { current: "" }, { current: "../escape" },
+    { current: "UPPER" }, { current: "two--hyphens" }, { current: "elis-bike-arm" },
+    { current: "ppe-response" }, { current: "hands-on-beginnings" }]) {
+    assert.equal(typeof await validate(value, context), "string");
+  }
+  assert.equal(calls, 0);
+});
+
+test("Studio slug validation reads same type, raw perspective and excludes self versions", async () => {
+  const field = projectStory.fields.find((f) => f.name === "slug");
+  const rule = { required: () => rule, custom: (validate) => validate };
+  const validate = field.validation(rule);
+  let taken = false;
+  let calls = 0;
+  const context = {
+    document: { _id: "drafts.story-a" },
+    getClient(options) {
+      assert.equal(options.apiVersion, "2026-11-05");
+      return { withConfig(options) {
+        assert.deepEqual(options, { useCdn: false, perspective: "raw" });
+        return { async fetch(query, params) {
+          calls++;
+          assert.match(query, /_type == "projectStory"/);
+          assert.ok(query.includes("slug.current == $slug"));
+          assert.ok(query.includes("!sanity::versionOf($published)"));
+          assert.deepEqual(params, { slug: "future-story", published: "story-a" });
+          if (taken instanceof Error) throw taken;
+          return taken;
+        } };
+      } };
+    },
+  };
+  assert.equal(await validate({ current: "future-story" }, context), true);
+  taken = true;
+  assert.match(await validate({ current: "future-story" }, context), /already in use/);
+  taken = null;
+  assert.match(await validate({ current: "future-story" }, context), /could not be verified/);
+  taken = new Error("network failed");
+  assert.match(await validate({ current: "future-story" }, context), /Unable to verify/);
+  assert.match(await validate({ current: "future-story" }, {}), /document identity/);
+  assert.equal(calls, 4);
+});

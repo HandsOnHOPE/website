@@ -16,6 +16,18 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  // Match the live host's apex-to-www direction, including during rollback.
+  // Only the exact apex redirects; the health check and preview hosts do not.
+  async redirects() {
+    return [
+      {
+        source: "/:path((?!api/healthz$).*)",
+        has: [{ type: "host", value: "handsonhope\\.ngo" }],
+        destination: "https://www.handsonhope.ngo/:path",
+        permanent: true,
+      },
+    ];
+  },
   /**
    * Rewrites /donate to /support so requests to /donate serve the support page
    * without creating an HTTP redirect loop with cached redirects.

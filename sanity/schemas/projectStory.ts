@@ -1,4 +1,5 @@
-import { defineField, defineType } from "sanity";
+import { defineField, defineType, getPublishedId } from "sanity";
+import { validateStorySlugs } from "../../lib/cms-policy.mjs";
 
 export const projectStory = defineType({
   name: "projectStory",
@@ -19,7 +20,33 @@ export const projectStory = defineType({
         source: "title",
         maxLength: 96,
       },
-      validation: (Rule) => Rule.required(),
+      // Match strict release slug policy; retain the built-in slug input's default uniqueness check.
+      validation: (Rule) => Rule.required().custom(async (value, context) => {
+        const slug = value?.current;
+        if (typeof slug !== "string") return "Enter a story slug.";
+        try {
+          validateStorySlugs([slug]);
+        } catch {
+          return "Use lowercase letters/numbers separated by single hyphens; foundational story slugs are reserved.";
+        }
+        const id = context.document?._id;
+        if (!id) return "Cannot verify story uniqueness without a document identity.";
+        try {
+          const client = context.getClient({ apiVersion: "2026-11-05" }).withConfig({
+            useCdn: false,
+            perspective: "raw",
+          });
+          // Exclude every version of this story (published, draft, release).
+          const taken = await client.fetch<boolean>(
+            'defined(*[_type == "projectStory" && slug.current == $slug && !sanity::versionOf($published)][0]._id)',
+            { slug, published: getPublishedId(id) },
+          );
+          if (taken !== false) return "This story slug is already in use or its uniqueness could not be verified.";
+          return true;
+        } catch {
+          return "Unable to verify story slug uniqueness. Retry before publishing.";
+        }
+      }),
     }),
     defineField({
       name: "subtitle",

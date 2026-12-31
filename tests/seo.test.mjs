@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pageMetadata, truncateDescription } from '../lib/seo.ts';
+import { SITE_URL, pageMetadata, truncateDescription } from '../lib/seo.ts';
 
 test('descriptions within the limit are only whitespace-normalised', () => {
   assert.equal(truncateDescription('  Short   description. '), 'Short description.');
@@ -26,4 +26,8 @@ test('pageMetadata applies the limit to description, Open Graph and Twitter text
   const meta = pageMetadata('Page', 'word '.repeat(80), '/page');
   for (const text of [meta.description, meta.openGraph.description, meta.twitter.description]) assert(text.length <= 160);
   assert.equal(meta.alternates.canonical, '/page');
+});
+
+test('canonical origin matches the existing public www hostname', () => {
+  assert.equal(SITE_URL, 'https://www.handsonhope.ngo');
 });
