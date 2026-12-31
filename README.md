@@ -24,7 +24,7 @@ For product goals and additional context, see [PRODUCT.md](./PRODUCT.md).
 
 ### Prerequisites
 
-- Node.js 22.23.1 (the validated toolchain; see `.nvmrc`) for CI and portable builds.
+- Node.js 24.24.0 LTS and npm 11.21.3 (see `.nvmrc` and `package.json`) for CI and portable builds. Use the exact build pins; check the Azure Linux x64 runtime patch separately before deployment.
 - npm (the repository includes `package-lock.json`).
 
 ### Install and run
